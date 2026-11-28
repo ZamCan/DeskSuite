@@ -34,7 +34,7 @@ jobs:
           java-version: '17'
 
       - name: Resolve dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Analyze Dart sources
         run: flutter analyze --no-fatal-infos
@@ -45,10 +45,18 @@ jobs:
       - name: Build release-mode APK for verification
         run: flutter build apk --release
 
+      - name: Sign isolated CI test APK
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          TOOLS="${ANDROID_HOME}/build-tools/35.0.0"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci-test.jks" -storepass ci-test-only -keypass ci-test-only -alias ci-test -keyalg RSA -keysize 2048 -validity 2 -dname 'CN=DeskSuite CI Test Only'
+          "$TOOLS/zipalign" -P 16 -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/ci-test.jks" --ks-pass pass:ci-test-only --key-pass pass:ci-test-only --out "$RUNNER_TEMP/desksuite-ci-test.apk" "$RUNNER_TEMP/aligned.apk"
+
       - name: Inspect APK signing certificate
         if: success()
         run: |
-          APK=build/app/outputs/flutter-apk/app-release.apk
+          APK="$RUNNER_TEMP/desksuite-ci-test.apk"
           test -s "$APK"
           echo "APK SHA256:"
           sha256sum "$APK"
@@ -59,7 +67,7 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: desksuite-release-mode-unverified
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: desksuite-ci-test-only-not-for-distribution
+          path: ${{ runner.temp }}/desksuite-ci-test.apk
           if-no-files-found: error
           retention-days: 7
