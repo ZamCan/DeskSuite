@@ -1,5 +1,13 @@
 # DeskSuite — current engineering status
 
+## 2026-12-19 — Android release gates and precise Photo Studio crop
+
+- `089bbf601d7a5bc1e2dd63eb6bf106131a4e4ca4` adds a disposable Android emulator smoke test for installing the ephemeral CI-signed release APK, opening Home and Scanner in airplane mode, force-stopping/reopening and collecting app-specific crash/ANR logs and screenshots. The test parser passed three host checks. An emulator result remains distinct from physical phone camera/provider/print acceptance and owner signing.
+- `d3d8021d4ecc8014476dae98a3d488bf5e307ec0` adds a bounded, pixel-coordinate rectangular crop to the existing Photo Studio. It applies to the working copy, can be undone, and exports real cropped PNG output. Source bytes are preserved when choosing a separate export destination.
+- `9626510a24a651b22be7396ec3dbfbd2f5cadfae` fixes the file-picker test interface and restores/enforces the committed dependency lockfile after desktop scaffolding. The [candidate matrix](https://github.com/ZamCan/DeskSuite/actions/runs/50538158716) reported clean Flutter analysis and **388 tests passed on Android, Linux and Windows**, including all three new crop tests. These are host tests, not physical-device or packaged desktop launch checks.
+- The original [main matrix](https://github.com/ZamCan/DeskSuite/actions/runs/50537917650) failed desktop analysis before that compatibility fix, and Android packaging was interrupted by an NDK download `Premature EOF`. The installer follow-up adds four mocked NDK retry/incomplete-install checks, four mocked ADB target/locked-build checks, and a three-platform packaging policy. All 14 local Python tooling tests passed; the updated hosted package builds and emulator verification still have to run on the integrated source.
+- Android CI signing remains explicitly **test-only**. The private owner signing identity, physical-device acceptance, upgrade test and release approval are not supplied by these checks. No production certification is claimed.
+
 ## Creative Studio vertical alignment — 2026-11-06
 
 - `DesignController.alignVertical` places the selected object at the top, middle or bottom of the page, with three matching inspector buttons beside the horizontal alignment row. It edits the real object position, participates in undo/redo and persists in `.dsdesign` without a format-version change.
