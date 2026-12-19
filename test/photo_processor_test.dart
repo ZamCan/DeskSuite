@@ -111,6 +111,44 @@ void main() {
     expect(pixel, lessThan(255));
   });
 
+  test('rectangular crop preserves exact selected pixels and original', () {
+    final bytes = source();
+    final original = Uint8List.fromList(bytes);
+    final result = processPhoto(
+      PhotoRequest(
+        bytes,
+        PhotoAction.crop,
+        crop: const PhotoCropRegion(x: 1, y: 0, width: 3, height: 1),
+      ),
+    );
+    final decoded = img.decodePng(result.bytes)!;
+    expect([decoded.width, decoded.height], [3, 1]);
+    expect(decoded.getPixel(0, 0).r, 255);
+    expect(decoded.getPixel(1, 0).b, 255);
+    expect(decoded.getPixel(2, 0).b, 255);
+    expect(bytes, orderedEquals(original));
+  });
+
+  test('rejects empty, negative and out-of-bounds crop regions', () {
+    const bad = [
+      PhotoCropRegion(x: -1, y: 0, width: 1, height: 1),
+      PhotoCropRegion(x: 0, y: 0, width: 0, height: 1),
+      PhotoCropRegion(x: 3, y: 0, width: 2, height: 1),
+      PhotoCropRegion(x: 0, y: 1, width: 1, height: 2),
+      PhotoCropRegion(x: 4, y: 0, width: 1, height: 1),
+    ];
+    for (final crop in bad) {
+      expect(
+        () => processPhoto(PhotoRequest(source(), PhotoAction.crop, crop: crop)),
+        throwsFormatException,
+      );
+    }
+    expect(
+      () => processPhoto(PhotoRequest(source(), PhotoAction.crop)),
+      throwsFormatException,
+    );
+  });
+
   test('converts to real PNG/JPEG, flattening transparency on white', () {
     final transparent = img.Image(width: 3, height: 2, numChannels: 4);
     img.fill(transparent, color: img.ColorRgba8(0, 0, 0, 0));

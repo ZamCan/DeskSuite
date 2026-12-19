@@ -19,10 +19,33 @@ enum PhotoAction {
   flipHorizontal,
   resize,
   centerSquareCrop,
+  crop,
   reduceImpulseNoise,
   flattenBackground,
   png,
   jpeg,
+}
+
+/// Pixel coordinates in the oriented working image, not preview coordinates.
+class PhotoCropRegion {
+  const PhotoCropRegion({
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+  });
+
+  final int x, y, width, height;
+
+  bool fits(int imageWidth, int imageHeight) =>
+      x >= 0 &&
+      y >= 0 &&
+      width > 0 &&
+      height > 0 &&
+      x < imageWidth &&
+      y < imageHeight &&
+      width <= imageWidth - x &&
+      height <= imageHeight - y;
 }
 
 class PhotoRequest {
@@ -31,6 +54,7 @@ class PhotoRequest {
     this.action, {
     this.width,
     this.height,
+    this.crop,
     this.keepAspect = true,
     this.resampling = PhotoResampling.linear,
     this.quality = 90,
@@ -40,6 +64,7 @@ class PhotoRequest {
   final PhotoAction action;
   final int? width;
   final int? height;
+  final PhotoCropRegion? crop;
   final bool keepAspect;
   final PhotoResampling resampling;
   final int quality;
@@ -175,6 +200,18 @@ PhotoResult processPhoto(PhotoRequest request) {
         y: (image.height - size) ~/ 2,
         width: size,
         height: size,
+      );
+    case PhotoAction.crop:
+      final crop = request.crop;
+      if (crop == null || !crop.fits(image.width, image.height)) {
+        throw const FormatException('Crop must fit inside the working image.');
+      }
+      image = img.copyCrop(
+        image,
+        x: crop.x,
+        y: crop.y,
+        width: crop.width,
+        height: crop.height,
       );
     case PhotoAction.reduceImpulseNoise:
       if (image.width * image.height > maxNoiseReductionPixels) {

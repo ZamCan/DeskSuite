@@ -19,6 +19,7 @@ import 'core/atomic_file_store.dart' show recoverAtomicBackup;
 import 'core/ids.dart';
 import 'core/suite_paths.dart';
 import 'images/photo_processor.dart';
+import 'images/photo_crop_dialog.dart';
 import 'images/image_optimizer.dart';
 import 'images/print_dimensions.dart';
 import 'images/resize_dimensions.dart';
@@ -830,6 +831,7 @@ class _PhotoPageState extends State<PhotoPage> {
     PhotoAction action, {
     int? width,
     int? height,
+    PhotoCropRegion? crop,
     bool keepAspect = true,
     PhotoResampling resampling = PhotoResampling.linear,
     int backgroundColor = 0xFFFFFFFF,
@@ -844,6 +846,7 @@ class _PhotoPageState extends State<PhotoPage> {
           action,
           width: width,
           height: height,
+          crop: crop,
           keepAspect: keepAspect,
           resampling: resampling,
           backgroundColor: backgroundColor,
@@ -918,6 +921,18 @@ class _PhotoPageState extends State<PhotoPage> {
     );
     if (selected != null && mounted) {
       await apply(PhotoAction.flattenBackground, backgroundColor: selected);
+    }
+  }
+
+  Future<void> cropImage() async {
+    final current = photo;
+    if (current == null || busy) return;
+    final crop = await showDialog<PhotoCropRegion>(
+      context: context,
+      builder: (_) => PhotoCropDialog(photo: current),
+    );
+    if (crop != null && mounted) {
+      await apply(PhotoAction.crop, crop: crop);
     }
   }
 
@@ -1356,6 +1371,12 @@ class _PhotoPageState extends State<PhotoPage> {
               onPressed: busy ? null : resize,
               icon: const Icon(Icons.photo_size_select_large),
               label: const Text('Resize'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('photo-custom-crop'),
+              onPressed: busy ? null : cropImage,
+              icon: const Icon(Icons.crop),
+              label: const Text('Crop'),
             ),
             OutlinedButton.icon(
               key: const Key('photo-crop'),

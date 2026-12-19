@@ -133,6 +133,72 @@ void main() {
     expect(files.original, orderedEquals(untouched));
     expect(tester.takeException(), isNull);
   });
+  testWidgets('precise crop validates bounds, applies, undoes and exports', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final files = PhotoFiles();
+    final original = Uint8List.fromList(files.original);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PhotoPage(
+            files: files,
+            processor: (request) async => processPhoto(request),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('photo-choose')));
+    await settleIo(tester);
+
+    Future<void> openCrop() async {
+      final button = find.byKey(const Key('photo-custom-crop'));
+      await reveal(tester, button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+    }
+
+    await openCrop();
+    await tester.enterText(find.byKey(const Key('crop-x')), '2');
+    await tester.pumpAndSettle();
+    final apply = find.byKey(const Key('crop-apply'));
+    expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('crop-width')), '2');
+    await tester.enterText(find.byKey(const Key('crop-height')), '1');
+    await tester.pumpAndSettle();
+    await tester.tap(apply);
+    await settleIo(tester);
+    await expectWorkingSize(tester, '2 × 1 px · working copy');
+
+    final undo = find.byKey(const Key('photo-undo'));
+    await reveal(tester, undo);
+    await tester.tap(undo);
+    await settleIo(tester);
+    await expectWorkingSize(tester, '4 × 2 px · working copy');
+
+    await openCrop();
+    await tester.enterText(find.byKey(const Key('crop-width')), '3');
+    await tester.enterText(find.byKey(const Key('crop-height')), '1');
+    await tester.pumpAndSettle();
+    await tester.tap(apply);
+    await settleIo(tester);
+    final export = find.byKey(const Key('photo-png'));
+    await reveal(tester, export);
+    await tester.tap(export);
+    await settleIo(tester);
+    await tester.tap(find.byKey(const Key('photo-save-copy')));
+    await settleIo(tester);
+    final decoded = img.decodePng(files.exported!)!;
+    expect([decoded.width, decoded.height], [3, 1]);
+    expect(files.original, orderedEquals(original));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('exact dimensions require an explicit aspect-ratio choice', (
     tester,
   ) async {
