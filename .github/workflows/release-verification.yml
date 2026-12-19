@@ -15,7 +15,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,6 +32,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Test smoke-test evidence parser
+        run: python3 tools/test_android_release_smoke.py
 
       - name: Resolve dependencies
         run: flutter pub get --enforce-lockfile
@@ -70,4 +73,30 @@ jobs:
           name: desksuite-ci-test-only-not-for-distribution
           path: ${{ runner.temp }}/desksuite-ci-test.apk
           if-no-files-found: error
+          retention-days: 7
+
+      - name: Enable hardware acceleration for disposable emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install and exercise release APK offline
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: python3 tools/android_release_smoke.py "$RUNNER_TEMP/desksuite-ci-test.apk" "$RUNNER_TEMP/desksuite-smoke"
+
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: desksuite-android-emulator-smoke-evidence
+          path: ${{ runner.temp }}/desksuite-smoke/
+          if-no-files-found: warn
           retention-days: 7
