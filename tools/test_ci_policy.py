@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Check that ordinary CI tests all targets and packages Android on main and manual release verification.
 
+Android and desktop main builds produce test packages; AppImage and iOS remain manual-only.
+
 This is a structural policy check, not a build or a GitHub Actions execution.
 It intentionally uses only the Python standard library.
 """
@@ -10,6 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / '.github/workflows/build.yml'
 OPT_IN = "if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}"
+DESKTOP_RELEASE = "if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.package_release) }}"
 ANDROID_RELEASE = "if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}"
 
 
@@ -62,12 +65,12 @@ class WorkflowPolicyTest(unittest.TestCase):
                 self.assertTrue(any('git checkout -- test/widget_test.dart pubspec.lock'
                                     in step for step in steps), job)
 
-    def test_release_build_archive_and_upload_steps_require_manual_opt_in(self):
+    def test_release_build_archive_and_upload_steps_require_correct_trigger(self):
         source = WORKFLOW.read_text()
         expected = {
             'android': ['flutter build apk --release', 'flutter build appbundle --release', 'name: desksuite-android-unsigned'],
-            'windows': ['flutter build windows --release', 'Compress-Archive', 'name: desksuite-windows-x64'],
-            'linux': ['flutter build linux --release', 'tar -czf desksuite-linux', 'name: Assemble AppImage directory', 'name: desksuite-linux-x64'],
+            'windows': ['flutter build windows --release', 'Compress-Archive', 'name: desksuite-windows-x64-ci-test-only'],
+            'linux': ['flutter build linux --release', 'tar -czf desksuite-linux', 'name: Assemble AppImage directory', 'name: desksuite-linux-x64-ci-test-only', 'name: desksuite-linux-appimage-unsigned'],
             'ios': ['flutter build ios --release --no-codesign', 'ditto -c -k', 'name: desksuite-ios-unsigned-validation'],
         }
         for job, markers in expected.items():
@@ -75,7 +78,14 @@ class WorkflowPolicyTest(unittest.TestCase):
             for marker in markers:
                 matches = [step for step in steps if marker in step]
                 self.assertEqual(len(matches), 1, (job, marker))
-                expected_condition = ANDROID_RELEASE if job == 'android' else OPT_IN
+                if job == 'android':
+                    expected_condition = ANDROID_RELEASE
+                elif job == 'windows' or (job == 'linux' and marker not in (
+                    'name: Assemble AppImage directory', 'name: desksuite-linux-appimage-unsigned'
+                )):
+                    expected_condition = DESKTOP_RELEASE
+                else:
+                    expected_condition = OPT_IN
                 self.assertIn(expected_condition, matches[0], (job, marker))
 
 

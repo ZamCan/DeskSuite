@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       package_release:
-        description: 'Explicitly opt in to unsigned CI packaging (the owner normally packages locally)'
+        description: 'Opt in to manual desktop/AppImage and unsigned iOS packaging'
         type: boolean
         default: false
 concurrency:
@@ -87,15 +87,15 @@ jobs:
       - run: dart format lib test
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build windows --release
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}
+      - run: flutter build windows --release --no-pub
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.package_release) }}
       - shell: pwsh
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.package_release) }}
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath desksuite-windows-x64.zip
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.package_release) }}
         with:
-          name: desksuite-windows-x64
+          name: desksuite-windows-x64-ci-test-only
           path: desksuite-windows-x64.zip
           if-no-files-found: error
   linux:
@@ -115,10 +115,10 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build linux --release
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}
+      - run: flutter build linux --release --no-pub
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.package_release) }}
       - run: tar -czf desksuite-linux-x64.tar.gz -C build/linux/x64/release/bundle .
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.package_release) }}
       - name: Assemble AppImage directory
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}
         run: |
@@ -145,12 +145,16 @@ jobs:
           chmod +x appimagetool
           ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 ./appimagetool AppDir desksuite-x86_64.AppImage
       - uses: actions/upload-artifact@v4
+        if: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.package_release) }}
+        with:
+          name: desksuite-linux-x64-ci-test-only
+          path: desksuite-linux-x64.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.package_release }}
         with:
-          name: desksuite-linux-x64
-          path: |
-            desksuite-linux-x64.tar.gz
-            desksuite-x86_64.AppImage
+          name: desksuite-linux-appimage-unsigned
+          path: desksuite-linux-x86_64.AppImage
           if-no-files-found: error
   ios:
     name: iOS unsigned validation build
