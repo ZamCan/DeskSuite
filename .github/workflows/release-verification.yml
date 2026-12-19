@@ -37,6 +37,7 @@ jobs:
         run: |
           python3 tools/test_android_release_smoke.py
           python3 tools/test_build_android_policy.py
+          python3 tools/test_android_ndk_policy.py
 
       - name: Resolve dependencies
         run: flutter pub get --enforce-lockfile
@@ -47,8 +48,11 @@ jobs:
       - name: Run widget and unit tests
         run: flutter test
 
+      - name: Install and verify pinned Android NDK
+        run: bash tools/ensure-android-ndk.sh
+
       - name: Build release-mode APK for verification
-        run: flutter build apk --release
+        run: flutter build apk --release --no-pub
 
       - name: Sign isolated CI test APK
         run: |

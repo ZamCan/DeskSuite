@@ -25,11 +25,17 @@ jobs:
       - run: python3 tools/validate-brand-assets.py
       - run: python3 tools/test_ci_policy.py
       - run: python3 tools/test_camera_contract.py
+      - run: python3 tools/test_android_ndk_policy.py
+      - run: python3 tools/test_build_android_policy.py
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: '3.47.0'
           cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - run: flutter pub get --enforce-lockfile
       - name: Generate hosted package licence inventory
         run: python3 tools/generate_pub_notices.py
@@ -48,11 +54,14 @@ jobs:
       - run: dart format lib test
       - run: flutter analyze
       - run: flutter test
+      - name: Install and verify pinned Android NDK
+        run: bash tools/ensure-android-ndk.sh
+        if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       - name: Build Android release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --no-pub
         if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       - name: Build Android release app bundle
-        run: flutter build appbundle --release
+        run: flutter build appbundle --release --no-pub
         if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
       - uses: actions/upload-artifact@v4
         if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
