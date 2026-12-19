@@ -15,6 +15,27 @@ command -v flutter >/dev/null 2>&1 || fail "Flutter is not on PATH; check your e
 command -v java >/dev/null 2>&1 || fail "Java is not on PATH; use a JDK compatible with the checked-in Gradle wrapper."
 [[ -d android ]] || fail "The checked-in Android project is missing. Restore it from Git."
 
+# Resolve the installation target before spending time building. Never pick an
+# arbitrary phone when more than one authorized device is connected.
+ADB_DEVICE=""
+if [[ "$INSTALL_MODE" == --install ]]; then
+  command -v adb >/dev/null 2>&1 || fail "--install requires adb on PATH. Enable Android Wireless debugging and connect first."
+  DEVICE_LIST="$(adb devices)" || fail "Could not list ADB devices."
+  mapfile -t AUTHORIZED_DEVICES < <(printf '%s\n' "$DEVICE_LIST" | awk 'NR>1 && $2=="device" {print $1}')
+  if [[ -n "${ANDROID_SERIAL:-}" ]]; then
+    for serial in "${AUTHORIZED_DEVICES[@]}"; do
+      if [[ "$serial" == "$ANDROID_SERIAL" ]]; then ADB_DEVICE="$serial"; break; fi
+    done
+    [[ -n "$ADB_DEVICE" ]] || fail "ANDROID_SERIAL does not identify an authorized connected device."
+  elif [[ "${#AUTHORIZED_DEVICES[@]}" -eq 1 ]]; then
+    ADB_DEVICE="${AUTHORIZED_DEVICES[0]}"
+  elif [[ "${#AUTHORIZED_DEVICES[@]}" -gt 1 ]]; then
+    fail "Multiple authorized devices. Set ANDROID_SERIAL to the target serial shown by adb devices."
+  else
+    fail "No authorized ADB device. Pair/connect with Android Wireless debugging first."
+  fi
+fi
+
 KEY_PROPERTIES="$ROOT/android/key.properties"
 if [[ "$MODE" == release ]]; then
   [[ -s "$KEY_PROPERTIES" ]] || fail "A release requires android/key.properties and your existing private signing key. Copy android/key.properties.example to android/key.properties and fill it locally. Never commit the populated file or keystore."
@@ -31,7 +52,7 @@ flutter --version
 java -version
 
 printf '\n== Dependency resolution ==\n'
-flutter pub get
+flutter pub get --enforce-lockfile
 printf '\n== Formatting check ==\n'
 dart format --output=none --set-exit-if-changed lib test
 printf '\n== Static analysis ==\n'
@@ -39,7 +60,7 @@ flutter analyze --no-pub
 printf '\n== Host tests ==\n'
 flutter test --no-pub --concurrency=1
 printf '\n== Android APK (%s) ==\n' "$MODE"
-flutter build apk "--$MODE"
+flutter build apk --no-pub "--$MODE"
 
 APK="$ROOT/build/app/outputs/flutter-apk/app-$MODE.apk"
 [[ -s "$APK" ]] || fail "Flutter did not produce the expected APK: $APK"
@@ -82,10 +103,6 @@ if [[ "$INSTALL_MODE" != --install ]]; then
   printf 'To install safely after enabling Android Wireless debugging and connecting ADB, run: bash tools/build-android.sh %s --install\n' "$MODE"
   exit 0
 fi
-
-command -v adb >/dev/null 2>&1 || fail "--install requires adb on PATH. Enable Android Wireless debugging and connect first."
-ADB_DEVICE="$(adb devices | awk 'NR>1 && $2=="device" {print $1; exit}')"
-[[ -n "$ADB_DEVICE" ]] || fail "No authorized ADB device. Pair/connect with Android Wireless debugging first."
 
 PACKAGE="com.zamcan.desksuite"
 REMOTE="$(adb -s "$ADB_DEVICE" shell pm path "$PACKAGE" 2>/dev/null | tr -d '\r' | sed -n 's/^package://p' | head -n 1 || true)"

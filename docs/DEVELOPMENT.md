@@ -25,7 +25,9 @@ bash tools/build-android.sh release
 flutter build appbundle --release
 ```
 
-The script resolves declared Dart dependencies, checks formatting and analysis, runs host tests, builds one APK, and optionally copies it to `/sdcard/Download` when that directory exists. The debug APK uses the local debug key and is **for testing only**. The script requires a nonempty `android/key.properties` for its release mode. Direct Gradle/Flutter release builds without signing configuration can be unsigned or fail; do not treat either as a distributable release.
+The script resolves the checked-in Dart dependency lockfile, checks formatting and analysis, runs host tests, builds one APK, and optionally copies it to `/sdcard/Download` when that directory exists. The debug APK uses the local debug key and is **for testing only**. The script requires a nonempty `android/key.properties` for its release mode. Direct Gradle/Flutter release builds without signing configuration can be unsigned or fail; do not treat either as a distributable release.
+
+For `--install`, the script requires one authorized ADB device or an explicit `ANDROID_SERIAL` matching a device listed by `adb devices`. It refuses to choose arbitrarily when multiple devices are authorized, and checks the selected app's signing certificate before installing an update. No uninstall is performed.
 
 For release signing, follow Flutter/Android's signing documentation using your own existing keystore. Keep the key and `android/key.properties` outside version control. The checked-in Gradle configuration reads these keys (use an absolute `storeFile` path):
 

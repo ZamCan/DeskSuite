@@ -34,7 +34,9 @@ jobs:
           java-version: '17'
 
       - name: Test smoke-test evidence parser
-        run: python3 tools/test_android_release_smoke.py
+        run: |
+          python3 tools/test_android_release_smoke.py
+          python3 tools/test_build_android_policy.py
 
       - name: Resolve dependencies
         run: flutter pub get --enforce-lockfile
@@ -82,7 +84,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Install and exercise release APK offline
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 35
           arch: x86_64
