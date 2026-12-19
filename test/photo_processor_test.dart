@@ -111,6 +111,45 @@ void main() {
     expect(pixel, lessThan(255));
   });
 
+  test('tone adjustment uses exact grayscale matrix and preserves alpha', () {
+    final inputImage = img.Image(width: 2, height: 1, numChannels: 4);
+    inputImage.setPixelRgba(0, 0, 255, 0, 0, 128);
+    inputImage.setPixelRgba(1, 0, 50, 60, 70, 255);
+    final input = Uint8List.fromList(img.encodePng(inputImage));
+    final original = Uint8List.fromList(input);
+    final gray = processPhoto(
+      PhotoRequest(input, PhotoAction.adjustTone, tone: const PhotoTone(saturation: 0)),
+    );
+    final decoded = img.decodePng(gray.bytes)!;
+    final pixel = decoded.getPixel(0, 0);
+    expect([pixel.r, pixel.g, pixel.b, pixel.a], [54, 54, 54, 128]);
+    expect([decoded.width, decoded.height], [2, 1]);
+    expect(input, orderedEquals(original));
+    final bright = processPhoto(
+      PhotoRequest(input, PhotoAction.adjustTone, tone: const PhotoTone(brightness: 20)),
+    );
+    final light = img.decodePng(bright.bytes)!.getPixel(1, 0);
+    expect([light.r, light.g, light.b, light.a], [101, 111, 121, 255]);
+    final flat = processPhoto(
+      PhotoRequest(input, PhotoAction.adjustTone, tone: const PhotoTone(contrast: -100)),
+    );
+    final neutral = img.decodePng(flat.bytes)!.getPixel(1, 0);
+    expect([neutral.r, neutral.g, neutral.b], [128, 128, 128]);
+  });
+
+  test('tone adjustment refuses invalid settings', () {
+    for (final tone in [
+      const PhotoTone(brightness: 101),
+      const PhotoTone(contrast: -101),
+      const PhotoTone(saturation: 201),
+    ]) {
+      expect(
+        () => processPhoto(PhotoRequest(source(), PhotoAction.adjustTone, tone: tone)),
+        throwsFormatException,
+      );
+    }
+  });
+
   test('rectangular crop preserves exact selected pixels and original', () {
     final bytes = source();
     final original = Uint8List.fromList(bytes);

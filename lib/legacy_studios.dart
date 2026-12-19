@@ -20,6 +20,7 @@ import 'core/ids.dart';
 import 'core/suite_paths.dart';
 import 'images/photo_processor.dart';
 import 'images/photo_crop_dialog.dart';
+import 'images/photo_tone_dialog.dart';
 import 'images/image_optimizer.dart';
 import 'images/print_dimensions.dart';
 import 'images/resize_dimensions.dart';
@@ -832,6 +833,7 @@ class _PhotoPageState extends State<PhotoPage> {
     int? width,
     int? height,
     PhotoCropRegion? crop,
+    PhotoTone? tone,
     bool keepAspect = true,
     PhotoResampling resampling = PhotoResampling.linear,
     int backgroundColor = 0xFFFFFFFF,
@@ -847,6 +849,7 @@ class _PhotoPageState extends State<PhotoPage> {
           width: width,
           height: height,
           crop: crop,
+          tone: tone,
           keepAspect: keepAspect,
           resampling: resampling,
           backgroundColor: backgroundColor,
@@ -921,6 +924,18 @@ class _PhotoPageState extends State<PhotoPage> {
     );
     if (selected != null && mounted) {
       await apply(PhotoAction.flattenBackground, backgroundColor: selected);
+    }
+  }
+
+  Future<void> adjustTone() async {
+    final current = photo;
+    if (current == null || busy) return;
+    final tone = await showDialog<PhotoTone>(
+      context: context,
+      builder: (_) => PhotoToneDialog(photo: current),
+    );
+    if (tone != null && mounted) {
+      await apply(PhotoAction.adjustTone, tone: tone);
     }
   }
 
@@ -1351,6 +1366,12 @@ class _PhotoPageState extends State<PhotoPage> {
               onPressed: busy ? null : () => apply(PhotoAction.flipHorizontal),
               icon: const Icon(Icons.flip),
               label: const Text('Flip'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('photo-tone'),
+              onPressed: busy ? null : adjustTone,
+              icon: const Icon(Icons.tune),
+              label: const Text('Adjust'),
             ),
             FilledButton.tonalIcon(
               key: const Key('photo-denoise'),
