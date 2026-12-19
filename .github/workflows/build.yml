@@ -72,9 +72,9 @@ jobs:
           channel: stable
           flutter-version: '3.47.0'
           cache: true
-      - run: flutter create --project-name desksuite --org com.zamcan.desksuite --platforms=windows .
-      - run: git checkout -- test/widget_test.dart
-      - run: flutter pub get
+      - run: flutter create --no-pub --project-name desksuite --org com.zamcan.desksuite --platforms=windows .
+      - run: git checkout -- test/widget_test.dart pubspec.lock
+      - run: flutter pub get --enforce-lockfile
       - run: dart format lib test
       - run: flutter analyze
       - run: flutter test
@@ -101,9 +101,9 @@ jobs:
           cache: true
       - name: Install Linux build dependencies
         run: sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
-      - run: flutter create --project-name desksuite --org com.zamcan.desksuite --platforms=linux .
-      - run: git checkout -- test/widget_test.dart
-      - run: flutter pub get
+      - run: flutter create --no-pub --project-name desksuite --org com.zamcan.desksuite --platforms=linux .
+      - run: git checkout -- test/widget_test.dart pubspec.lock
+      - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
       - run: flutter build linux --release
@@ -153,9 +153,9 @@ jobs:
           channel: stable
           flutter-version: '3.47.0'
           cache: true
-      - run: flutter create --project-name desksuite --org com.zamcan.desksuite --platforms=ios .
-      - run: git checkout -- test/widget_test.dart
-      - run: flutter pub get
+      - run: flutter create --no-pub --project-name desksuite --org com.zamcan.desksuite --platforms=ios .
+      - run: git checkout -- test/widget_test.dart pubspec.lock
+      - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
       - run: flutter test
       - run: flutter build ios --release --no-codesign

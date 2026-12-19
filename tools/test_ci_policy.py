@@ -48,6 +48,20 @@ class WorkflowPolicyTest(unittest.TestCase):
                 self.assertEqual(len(matches), 1, (job, command))
                 self.assertNotIn('\n        if:', matches[0], (job, command))
 
+    def test_all_platforms_use_versioned_dependency_lock(self):
+        source = WORKFLOW.read_text()
+        for job in ('android', 'windows', 'linux', 'ios'):
+            steps = job_steps(source, job)
+            resolve = [step for step in steps if '- run: flutter pub get' in step]
+            self.assertEqual(len(resolve), 1, job)
+            self.assertIn('flutter pub get --enforce-lockfile', resolve[0], job)
+            if job != 'android':
+                create = [step for step in steps if 'flutter create' in step]
+                self.assertEqual(len(create), 1, job)
+                self.assertIn('flutter create --no-pub', create[0], job)
+                self.assertTrue(any('git checkout -- test/widget_test.dart pubspec.lock'
+                                    in step for step in steps), job)
+
     def test_release_build_archive_and_upload_steps_require_manual_opt_in(self):
         source = WORKFLOW.read_text()
         expected = {
