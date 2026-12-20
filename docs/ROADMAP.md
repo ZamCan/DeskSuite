@@ -37,6 +37,10 @@ This roadmap is the short, current action list. The full scope and product requi
 
 ## Stage 3 — Office engine and document interoperability
 
+**DS Docx** (sidebar label: **Docx**) is the planned first dedicated editor in **Office**. It will let users create a document or open an existing `.docx`, edit it, and choose **Save as Word (.docx)** to keep it editable or **Export as PDF** to make a separate copy without changing the Word file. Spreadsheet and presentation editors are outside this first release.
+
+- [ ] Verify the DS Docx workflow on Android: reopen a saved `.docx` in Microsoft Word and check that supported formatting, tables and page breaks survive. Check the exported PDF against the editor preview and disclose any layout limitations.
+
 - [x] Bounded package readers and content-level editing/conversion for the explicitly supported document routes.
 - [ ] Improve editability and round-trip preservation for DOCX/XLSX/PPTX/ODF, including images, styles, formulas, page breaks and tables.
 - [x] Retain an opt-in, disabled-by-default Android Office WASM preview in source.
