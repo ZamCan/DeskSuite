@@ -133,6 +133,57 @@ void main() {
     expect(files.original, orderedEquals(untouched));
     expect(tester.takeException(), isNull);
   });
+  testWidgets('tone preview applies a real colour transformation and exports', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final input = img.Image(width: 2, height: 1, numChannels: 4);
+    input.setPixelRgba(0, 0, 255, 0, 0, 255);
+    input.setPixelRgba(1, 0, 0, 0, 255, 255);
+    final files = PhotoFiles(source: Uint8List.fromList(img.encodePng(input)));
+    final original = Uint8List.fromList(files.original);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PhotoPage(
+            files: files,
+            processor: (request) async => processPhoto(request),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('photo-choose')));
+    await settleIo(tester);
+    final adjust = find.byKey(const Key('photo-tone'));
+    await reveal(tester, adjust);
+    await tester.tap(adjust);
+    await tester.pumpAndSettle();
+    final apply = find.byKey(const Key('photo-tone-apply'));
+    expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+    final slider = find.byKey(const Key('photo-tone-saturation'));
+    await reveal(tester, slider);
+    final track = tester.getRect(slider);
+    await tester.tapAt(track.centerLeft + const Offset(12, 0));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value, lessThan(100));
+    await tester.tap(apply);
+    await settleIo(tester);
+    final export = find.byKey(const Key('photo-png'));
+    await reveal(tester, export);
+    await tester.tap(export);
+    await settleIo(tester);
+    await tester.tap(find.byKey(const Key('photo-save-copy')));
+    await settleIo(tester);
+    final pixel = img.decodePng(files.exported!)!.getPixel(0, 0);
+    expect(pixel.g, greaterThan(0));
+    expect(pixel.r, lessThan(255));
+    expect(files.original, orderedEquals(original));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('precise crop validates bounds, applies, undoes and exports', (
     tester,
   ) async {

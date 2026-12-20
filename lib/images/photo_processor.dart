@@ -20,6 +20,7 @@ enum PhotoAction {
   resize,
   centerSquareCrop,
   crop,
+  adjustTone,
   reduceImpulseNoise,
   flattenBackground,
   png,
@@ -48,6 +49,51 @@ class PhotoCropRegion {
       height <= imageHeight - y;
 }
 
+/// Shared RGB transform for the live preview and the full-resolution raster.
+class PhotoTone {
+  const PhotoTone({this.brightness = 0, this.contrast = 0, this.saturation = 100});
+
+  final int brightness, contrast, saturation;
+
+  bool get isNeutral =>
+      brightness == 0 && contrast == 0 && saturation == 100;
+
+  /// Flutter ColorFilter-compatible row-major RGBA matrix. Bias is in
+  /// 8-bit channel units; alpha is preserved. Saturation uses Rec.709 luma.
+  List<double> get matrix {
+    if (brightness < -100 || brightness > 100 ||
+        contrast < -100 || contrast > 100 ||
+        saturation < 0 || saturation > 200) {
+      throw const FormatException('Photo adjustment is outside its range.');
+    }
+    final c = 1 + contrast / 100;
+    final s = saturation / 100;
+    final r = c * (1 - s) * .2126;
+    final g = c * (1 - s) * .7152;
+    final b = c * (1 - s) * .0722;
+    final gain = c * s;
+    final bias = 127.5 * (1 - c) + brightness * 2.55;
+    return [
+      gain + r, g, b, 0, bias,
+      r, gain + g, b, 0, bias,
+      r, g, gain + b, 0, bias,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
+  /// Apply once to an RGBA working raster, preserving the source and alpha.
+  void applyToRgba(Uint8List rgba) {
+    final m = matrix;
+    int channel(double value) => value.round().clamp(0, 255).toInt();
+    for (var i = 0; i < rgba.length; i += 4) {
+      final r = rgba[i], g = rgba[i + 1], b = rgba[i + 2];
+      rgba[i] = channel(m[0] * r + m[1] * g + m[2] * b + m[4]);
+      rgba[i + 1] = channel(m[5] * r + m[6] * g + m[7] * b + m[9]);
+      rgba[i + 2] = channel(m[10] * r + m[11] * g + m[12] * b + m[14]);
+    }
+  }
+}
+
 class PhotoRequest {
   const PhotoRequest(
     this.bytes,
@@ -55,6 +101,7 @@ class PhotoRequest {
     this.width,
     this.height,
     this.crop,
+    this.tone,
     this.keepAspect = true,
     this.resampling = PhotoResampling.linear,
     this.quality = 90,
@@ -65,6 +112,7 @@ class PhotoRequest {
   final int? width;
   final int? height;
   final PhotoCropRegion? crop;
+  final PhotoTone? tone;
   final bool keepAspect;
   final PhotoResampling resampling;
   final int quality;
@@ -212,6 +260,24 @@ PhotoResult processPhoto(PhotoRequest request) {
         y: crop.y,
         width: crop.width,
         height: crop.height,
+      );
+    case PhotoAction.adjustTone:
+      final tone = request.tone;
+      if (tone == null) {
+        throw const FormatException('Choose a photo adjustment.');
+      }
+      image = image.convert(
+        format: img.Format.uint8,
+        numChannels: 4,
+        noAnimation: true,
+      );
+      final rgba = image.toUint8List();
+      tone.applyToRgba(rgba);
+      image = img.Image.fromBytes(
+        width: image.width,
+        height: image.height,
+        bytes: rgba.buffer,
+        numChannels: 4,
       );
     case PhotoAction.reduceImpulseNoise:
       if (image.width * image.height > maxNoiseReductionPixels) {
